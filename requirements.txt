@@ -16,5 +16,5 @@ fpdf2>=2.7.9
 kaleido>=1.0.0
 plotly==7.1.0
 supabase>=2.9.0
-sentry-sdk>=2.0.0
+sentry-sdk>=2.0.0,<4
 requests>=2.31.0

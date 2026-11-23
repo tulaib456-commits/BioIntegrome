@@ -60,16 +60,45 @@ from modules.auth import require_login, sign_out, get_secret
 from modules.transcriptomics.storage import purge_old_uploads
 import sentry_sdk
 
-sentry_sdk.init(
-    dsn=get_secret("SENTRY_DSN"),
-    traces_sample_rate=0.1,
-    # Without these two, Sentry's defaults can attach request/user
-    # details and local variable values (which may include a slice of
-    # a user's dataset) to error reports. Keep both False.
-    send_default_pii=False,
-    include_local_variables=False,
-)
 
+def _start_sentry():
+    """Start error monitoring without ever crashing the app.
+
+    sentry-sdk 3.x renamed the privacy options, so we pick the right
+    names for whichever version the server installed. If anything goes
+    wrong, the app still runs, just without error monitoring.
+    """
+    dsn = get_secret("SENTRY_DSN")
+    if not dsn:
+        return
+    try:
+        major = int(str(sentry_sdk.VERSION).split(".")[0])
+    except Exception:
+        major = 2
+    try:
+        if major >= 3:
+            # No user details, no local variable values (they could
+            # contain a slice of a user's dataset).
+            sentry_sdk.init(
+                dsn=dsn,
+                traces_sample_rate=0.1,
+                data_collection={
+                    "user_info": False,
+                    "stack_frame_variables": False,
+                },
+            )
+        else:
+            sentry_sdk.init(
+                dsn=dsn,
+                traces_sample_rate=0.1,
+                send_default_pii=False,
+                include_local_variables=False,
+            )
+    except Exception:
+        pass
+
+
+_start_sentry()
 # Cheap housekeeping: delete any user's temporary upload folder that
 # hasn't been touched in 24 hours, so abandoned sessions don't slowly
 # fill the server's disk. Safe to run on every app start.
